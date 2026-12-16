@@ -1,5 +1,9 @@
 # cmlw
 
+<!-- ccid:security:begin (rendered by ccid render; do not edit by hand) -->
+**Security and dependencies:** watched by Renovate (with OSV vulnerability alerts); an update is merged only when its tests pass. See the [security policy](SECURITY.md).
+<!-- ccid:security:end -->
+
 The mail web family. Today it holds one program, the Bulwark settings sync.
 
 Bulwark (the webmail) keeps its settings as files in a data directory. The sync keeps a durable copy of that directory in one Kubernetes Secret, so the settings survive a pod restart. Every `INTERVAL` seconds it computes a checksum over the sorted file names and contents of `DATA_DIR`. When the checksum differs from the one last written (or read back from the Secret at start-up), it writes a deterministic tar.gz of the directory into key `data.tgz` of the Secret with ONE merge PATCH. It

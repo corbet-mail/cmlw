@@ -1,0 +1,22 @@
+schema = 1
+project = "cmlw"
+
+[render]
+render_schema = 3
+
+# The flake's own checks (its tool tests) on x86_64, and every system evaluated without building, so aarch64 is
+# covered by evaluation only.
+[checks.native]
+kind = "nix"
+mode = "native"
+
+[checks.eval]
+kind = "nix"
+mode = "eval"
+
+[jobs.verify]
+scheduler = "forgejo"
+runs_on = "linux"
+checks = ["native", "eval"]
+workflow = "ci"
+command = ["ccid:run-declared-checks"]
