@@ -6,7 +6,7 @@
 
 The mail web family. Today it holds one program, the Bulwark settings sync.
 
-Bulwark (the webmail) keeps its settings as files in a data directory. The sync keeps a durable copy of that directory in one Kubernetes Secret, so the settings survive a pod restart. Every `INTERVAL` seconds it computes a checksum over the sorted file names and contents of `DATA_DIR`. When the checksum differs from the one last written (or read back from the Secret at start-up), it writes a deterministic tar.gz of the directory into key `data.tgz` of the Secret with ONE merge PATCH. It
+Bulwark (the webmail) keeps its settings as files in a data directory. The sync keeps a durable copy of that directory in one Kubernetes Secret, so the settings survive a pod restart. It computes a checksum over the sorted file names and contents of `DATA_DIR` once at start, and then whenever the directory changes. When the checksum differs from the one last written (or read back from the Secret at start-up), it writes a deterministic tar.gz of the directory into key `data.tgz` of the Secret with ONE merge PATCH. It
 
 - never creates or deletes the Secret (the Secret is shipped empty by the manifest),
 - never writes an archive of zero files (an empty copy would erase the durable one),
@@ -15,6 +15,13 @@ Bulwark (the webmail) keeps its settings as files in a data directory. The sync 
 
 Restoring the copy into the data directory is not done here. Stdlib-only Python 3 (`settings-sync/sync.py`), shipped as `bin/cmlw-settings-sync` by `packages.<system>.cmlw`. `--once` does a single pass and exits.
 
+## When it looks
+
+The sync does not poll. It watches `DATA_DIR` (and every subdirectory, including ones created later) with inotify, through `ctypes` so that the standard library stays the only dependency. Events for create, modify, close-after-write, rename in or out, and delete are collected until `DEBOUNCE` seconds pass without another one (a burst of writes is one pass; a steady stream still gets a pass every 30 s). One pass is the checksum and, when it differs, the write described above. A pass also runs once at start, after the watch is in place so no change falls between the two. With no change there is no wake-up at all.
+
+- A failed write is retried after `INTERVAL` seconds, because no new event may come.
+- If inotify is not available (no libc symbol, init fails, watch limit reached) or the watch is lost later (the data directory itself is removed or moved), it logs that once and falls back to the former loop: one pass every `INTERVAL` seconds. `--once` does one pass without a watch.
+
 ## Environment
 
 | Variable | Default |
@@ -22,7 +29,8 @@ Restoring the copy into the data directory is not done here. Stdlib-only Python 
 | `DATA_DIR` | `/app/data` |
 | `NAME` | `bulwark-settings` (the Secret) |
 | `NAMESPACE` | `mail` |
-| `INTERVAL` | `60` (seconds) |
+| `DEBOUNCE` | `2` (seconds of quiet after the last file event before a pass) |
+| `INTERVAL` | `60` (seconds; the period of the fallback loop and of the retry after a failed write) |
 | `MAX_ENCODED` | `921600` (bytes of base64) |
 | `TOKEN_FILE` | `/sa/token` |
 | `CA_FILE` | `/sa/ca.crt` |
