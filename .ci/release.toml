@@ -1,0 +1,11 @@
+schema = 1
+
+[[program]]
+name = "cmlw"
+kind = "binary"
+version = "package.json"
+platforms = ["linux-x86_64"]
+build = ["ccid", "check", "--repo", ".", "--check", "pack"]
+
+[program.artifacts]
+linux-x86_64 = ["cmlw-mail-names-{version}.mjs"]

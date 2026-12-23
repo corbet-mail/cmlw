@@ -17,6 +17,21 @@ mode = "eval"
 [jobs.verify]
 scheduler = "forgejo"
 runs_on = "linux"
-checks = ["native", "eval"]
+checks = ["native", "eval", "worker"]
 workflow = "ci"
 command = ["ccid:run-declared-checks"]
+
+# The front Worker of the nested mail client names (worker/).
+[checks.worker]
+kind = "commands"
+commands = [["node", "--test", "worker/mail-names.test.mjs"]]
+
+[runtime]
+tools = ["nodejs"]
+
+[checks.pack]
+kind = "commands"
+commands = [["bash", ".ci/release-pack.sh"]]
+cache = false
+
+[publish]

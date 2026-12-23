@@ -1,5 +1,5 @@
 {
-  description = "cmlw: the mail web family. Today the Bulwark settings sync, a durable copy of the webmail settings directory in a Kubernetes Secret. Deployed through nixmail.";
+  description = "cmlw: the mail web family. The Bulwark settings sync (a durable copy of the webmail settings directory in a Kubernetes Secret, deployed through nixmail) and the mail-names Worker.";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

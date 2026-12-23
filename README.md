@@ -4,7 +4,7 @@
 **Security and dependencies:** watched by Renovate (with OSV vulnerability alerts); an update is merged only when its tests pass. See the [security policy](SECURITY.md).
 <!-- ccid:security:end -->
 
-The mail web family. Today it holds one program, the Bulwark settings sync.
+The mail web family. It holds the Bulwark settings sync and the [mail-names Worker](#mail-names-worker).
 
 Bulwark (the webmail) keeps its settings as files in a data directory. The sync keeps a durable copy of that directory in one Kubernetes Secret, so the settings survive a pod restart. It computes a checksum over the sorted file names and contents of `DATA_DIR` once at start, and then whenever the directory changes. When the checksum differs from the one last written (or read back from the Secret at start-up), it writes a deterministic tar.gz of the directory into key `data.tgz` of the Secret with ONE merge PATCH. It
 
@@ -14,6 +14,12 @@ Bulwark (the webmail) keeps its settings as files in a data directory. The sync 
 - logs one line per write (size and file count only); no file name or content is logged.
 
 Restoring the copy into the data directory is not done here. Stdlib-only Python 3 (`settings-sync/sync.py`), shipped as `bin/cmlw-settings-sync` by `packages.<system>.cmlw`. `--once` does a single pass and exits.
+
+## mail-names Worker
+
+`worker/mail-names.mjs` is a Cloudflare Worker for two-label mail client names, which the free edge certificate does not cover: a
+Workers custom domain holds the nested name, and the Worker forwards to the single-label origin named for it in the `ORIGINS`
+binding (a JSON map, host to origin host). A release carries it as `cmlw-mail-names-<version>.mjs`.
 
 ## When it looks
 
