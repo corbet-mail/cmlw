@@ -266,8 +266,8 @@ pub fn watch_loop(
         let now = clock();
         if changed {
             burst = Some((burst.map_or(now, |b| b.0), now));
-            continue;
         }
+        // looked at after an event too: events that never pause must not keep the pass from running
         let due_burst =
             burst.is_some_and(|(first, last)| now >= (last + debounce).min(first + max_wait));
         let due_retry = retry_at.is_some_and(|at| now >= at);
@@ -346,6 +346,35 @@ mod tests {
         let gone = w.add_sub(&dir.join("gone-again"));
         std::fs::remove_dir(&dir).unwrap();
         gone.unwrap();
+    }
+
+    /// An event is queued at every wait, so no wait ever times out.
+    struct Stream(Rc<Cell<f64>>);
+
+    impl Watch for Stream {
+        fn wait(&mut self, _: Option<f64>) -> Result<Option<bool>, WatchError> {
+            self.0.set(self.0.get() + 1.0);
+            Ok((self.0.get() <= 100.0).then_some(true))
+        }
+    }
+
+    #[test]
+    fn events_that_never_pause_still_get_their_passes() {
+        let now = Rc::new(Cell::new(0.0));
+        let passes = RefCell::new(Vec::new());
+        watch_loop(
+            &mut Stream(now.clone()),
+            || {
+                passes.borrow_mut().push(now.get());
+                Ok(true)
+            },
+            2.0,
+            60.0,
+            30.0,
+            &|| now.get(),
+        )
+        .unwrap();
+        assert_eq!(passes.into_inner(), [0.0, 31.0, 62.0, 93.0]);
     }
 
     const STOP: Option<bool> = None;
