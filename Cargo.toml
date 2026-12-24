@@ -1,0 +1,35 @@
+[package]
+name = "cmlw"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Mail web family: keeps a durable copy of the webmail settings directory in one Kubernetes Secret"
+license = "LGPL-3.0-or-later"
+repository = "https://forge.corbet.ch/corbet-mail/cmlw"
+readme = "README.md"
+publish = false
+
+[[bin]]
+name = "cmlw-settings-sync"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+flate2 = "1"
+rustix = { version = "1", features = ["event", "fs"] }
+# ring, not aws-lc: the static musl release links C objects built against the host headers (.ci/release-build.sh)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[dev-dependencies]
+base64 = "0.22"
+flate2 = "1"
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[profile.release]
+lto = true
+strip = true
