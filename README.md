@@ -19,7 +19,7 @@ The program exists twice until the deployment has switched: in Rust (`src/`, bin
 file in the releases) and in Python (`settings-sync/sync.py`, shipped as `bin/cmlw-settings-sync` by
 `packages.<system>.cmlw`, which is what is deployed). `tests/compare.rs` runs both on the same cases.
 
-What differs in the Rust program: the compressed bytes of the archive (another deflate implementation; the tar inside
+What differs in the Rust program: it keeps a file whose name is not UTF-8 (the Python program ends on one); the compressed bytes of the archive (another deflate implementation; the tar inside
 is the same, so a switch writes nothing), the `User-Agent`, the text on stderr when a setting ends the program, and
 the wording of the system's error messages (C library of the static build).
 

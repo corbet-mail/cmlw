@@ -71,8 +71,8 @@ fn hex(digest: impl AsRef<[u8]>) -> String {
     })
 }
 
-fn add_to_checksum(h: &mut Sha256, name: &str, data: &[u8]) {
-    h.update(name.as_bytes());
+fn add_to_checksum(h: &mut Sha256, name: &[u8], data: &[u8]) {
+    h.update(name);
     h.update([0]);
     h.update(Sha256::digest(data));
 }
@@ -85,11 +85,7 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, SnapshotError> {
     for rel in &names {
         let data =
             std::fs::read(root.join(rel)).map_err(|e| SnapshotError::Read(os_error_name(&e)))?;
-        let Some(name) = rel.to_str() else {
-            return Err(SnapshotError::Fatal(
-                "a file name in the data directory is not valid UTF-8".into(),
-            ));
-        };
+        let name = rel.as_os_str().as_bytes();
         add_to_checksum(&mut h, name, &data);
         add_member(&mut tar, name, &data);
     }
@@ -115,10 +111,14 @@ fn pad(tar: &mut Vec<u8>) {
 }
 
 /// One member in POSIX pax format, byte for byte as Python's `tarfile` writes it.
-fn add_member(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
+fn add_member(tar: &mut Vec<u8>, name: &[u8], data: &[u8]) {
     let mut records = Vec::new();
+    if std::str::from_utf8(name).is_err() {
+        // says that the path record below is raw bytes
+        records.extend(pax_record("hdrcharset", b"BINARY"));
+    }
     if !name.is_ascii() || name.len() > 100 {
-        records.extend(pax_record("path", name.as_bytes()));
+        records.extend(pax_record("path", name));
     }
     let mut size = data.len() as u64;
     if size >= 1 << 33 {
@@ -130,10 +130,17 @@ fn add_member(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
         tar.extend_from_slice(&records);
         pad(tar);
     }
-    let short: Vec<u8> = name
-        .chars()
-        .map(|c| if c.is_ascii() { c as u8 } else { b'?' })
-        .collect();
+    // for readers without pax: one '?' for each character or stray byte outside ASCII
+    let mut short = Vec::new();
+    for chunk in name.utf8_chunks() {
+        short.extend(
+            chunk
+                .valid()
+                .chars()
+                .map(|c| if c.is_ascii() { c as u8 } else { b'?' }),
+        );
+        short.extend(chunk.invalid().iter().map(|_| b'?'));
+    }
     header(tar, &short, 0o600, size, b'0');
     tar.extend_from_slice(data);
     pad(tar);
@@ -174,27 +181,28 @@ fn header(tar: &mut Vec<u8>, name: &[u8], mode: u32, size: u64, kind: u8) {
     tar.extend_from_slice(&h);
 }
 
-/// Python's `os.path.normpath`.
-fn normpath(path: &str) -> String {
-    let slashes = path.len() - path.trim_start_matches('/').len();
-    let prefix = match slashes {
-        0 => "",
-        2 => "//",
-        _ => "/",
+/// Python's `os.path.normpath`, on bytes.
+fn normpath(path: &[u8]) -> Vec<u8> {
+    let slashes = path.iter().take_while(|&&c| c == b'/').count();
+    let prefix: &[u8] = match slashes {
+        0 => b"",
+        2 => b"//",
+        _ => b"/",
     };
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
+    let mut parts: Vec<&[u8]> = Vec::new();
+    for part in path.split(|&c| c == b'/') {
         match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|&p| p != "..") => {
+            b"" | b"." => {}
+            b".." if parts.last().is_some_and(|&p| p != b"..") => {
                 parts.pop();
             }
-            ".." if slashes > 0 => {}
+            b".." if slashes > 0 => {}
             _ => parts.push(part),
         }
     }
-    let out = format!("{prefix}{}", parts.join("/"));
-    if out.is_empty() { ".".into() } else { out }
+    let mut out = prefix.to_vec();
+    out.extend(parts.join(&b'/'));
+    if out.is_empty() { b".".to_vec() } else { out }
 }
 
 /// Checksum, as [`snapshot`] defines it, of a stored tar.gz. The error is the name of the Python exception.
@@ -225,7 +233,6 @@ pub fn checksum_of_archive(blob: &[u8]) -> Result<String, &'static str> {
         if data.len() as u64 != size {
             return Err(failure);
         }
-        let name = String::from_utf8(name).map_err(|_| "UnicodeEncodeError")?;
         items.push((normpath(&name), data));
     }
     items.sort();
@@ -252,7 +259,7 @@ mod tests {
             ("///a", "/a"),
             ("./", "."),
         ] {
-            assert_eq!(normpath(from), to);
+            assert_eq!(normpath(from.as_bytes()), to.as_bytes());
         }
     }
 

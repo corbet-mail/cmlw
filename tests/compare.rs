@@ -561,20 +561,6 @@ fn settings_that_end_the_program() {
         &[],
         0,
     );
-    both(
-        "a name that is not UTF-8",
-        || {
-            // on tmpfs: a ZFS dataset may refuse such a name
-            let mut c = filled(Fake::new());
-            c.tmp = Tmp::below(std::path::Path::new("/dev/shm"));
-            c.tmp.put("a.json", b"1");
-            c.tmp.put(std::ffi::OsStr::from_bytes(b"bad\xff"), b"x");
-            c
-        },
-        1,
-        &[EMPTY],
-        0,
-    );
 }
 
 #[test]
@@ -631,6 +617,44 @@ fn unreadable_entries() {
         ],
         0,
     );
+}
+
+/// The Python program ends on such a name, at every start. On tmpfs: a ZFS dataset may refuse the name.
+#[test]
+fn fault_a_name_that_is_not_utf8() {
+    let name = std::ffi::OsStr::from_bytes(b"bad\xff");
+    for (which, code) in [(Impl::Python, 1), (Impl::Rust, 0)] {
+        let c = Tmp::below(std::path::Path::new("/dev/shm"));
+        c.put(name, b"x");
+        let fake = Fake::new();
+        let run = once(which, &c, &fake.url, &[]);
+        assert_eq!(run.code, Some(code), "{which:?}: {}", run.stderr);
+        assert_eq!(fake.patches().len(), usize::from(code == 0), "{which:?}");
+        if which == Impl::Rust {
+            // the copy restores with tar, and reading it back finds it unchanged
+            let out = c.0.join("out");
+            std::fs::create_dir(&out).unwrap();
+            std::fs::write(c.0.join("data.tgz"), &fake.patches()[0]).unwrap();
+            let tar = std::process::Command::new("tar")
+                .arg("-xzf")
+                .arg(c.0.join("data.tgz"))
+                .arg("-C")
+                .arg(&out)
+                .output()
+                .unwrap();
+            assert!(
+                tar.status.success(),
+                "{}",
+                String::from_utf8_lossy(&tar.stderr)
+            );
+            assert_eq!(std::fs::read(out.join(name)).unwrap(), b"x");
+            let again = once(which, &c, &fake.url, &[]);
+            assert_eq!(
+                again.stdout,
+                "bulwark-settings-sync: started; the Secret holds a copy\n"
+            );
+        }
+    }
 }
 
 // ---- TLS ------------------------------------------------------------------------------------------------------
