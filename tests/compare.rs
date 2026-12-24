@@ -871,21 +871,26 @@ fn a_file_that_cannot_be_read_is_tried_again() {
 
 // ---- faults of the Python program, ported as they are ---------------------------------------------------------
 
-/// A directory that cannot be listed is passed over, and the partial copy replaces the durable one.
+/// The Python program passes over a directory it cannot list, and the partial copy replaces the durable one.
 #[test]
 fn fault_a_directory_that_cannot_be_listed_is_left_out() {
-    both(
-        "closed directory",
-        || {
-            let c = filled(Fake::new());
-            std::fs::set_permissions(c.tmp.data().join("sub"), PermissionsExt::from_mode(0o000))
-                .unwrap();
-            c
-        },
-        0,
-        &[EMPTY, "wrote N bytes, 1 files"],
-        1,
-    );
+    for (which, line, patches) in [
+        (Impl::Python, "wrote ", 1),
+        (
+            Impl::Rust,
+            "could not read the data directory (PermissionError); will retry",
+            0,
+        ),
+    ] {
+        let c = filled(Fake::new());
+        std::fs::set_permissions(c.tmp.data().join("sub"), PermissionsExt::from_mode(0o000))
+            .unwrap();
+        let run = once(which, &c.tmp, &c.fake.url, &[]);
+        std::fs::set_permissions(c.tmp.data().join("sub"), PermissionsExt::from_mode(0o700))
+            .unwrap();
+        assert!(run.stdout.contains(line), "{which:?}: {}", run.stdout);
+        assert_eq!(c.fake.patches().len(), patches, "{which:?}");
+    }
 }
 
 /// The bearer token goes along when a GET is redirected to another server.

@@ -37,29 +37,31 @@ pub fn os_error_name(e: &io::Error) -> &'static str {
     }
 }
 
-/// Every regular file below `dir`, relative to the top. Directories that cannot be listed are passed over.
-fn walk(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let Ok(kind) = entry.file_type() else {
-            continue;
-        };
+/// Every regular file below `dir`, relative to the top. A directory that cannot be listed fails the walk: a partial
+/// copy must never replace the durable one.
+fn walk(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
         let rel = rel.join(entry.file_name());
         if kind.is_dir() {
-            walk(&entry.path(), &rel, out);
+            walk(&entry.path(), &rel, out)?;
         } else if kind.is_file() {
             out.push(rel);
         }
     }
+    Ok(())
 }
 
-fn files_of(root: &Path) -> Vec<PathBuf> {
+fn files_of(root: &Path) -> io::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
-    walk(root, Path::new(""), &mut out);
+    match walk(root, Path::new(""), &mut out) {
+        // no data directory holds no files
+        Err(e) if e.kind() == io::ErrorKind::NotFound && !root.exists() => {}
+        done => done?,
+    }
     out.sort_by(|a, b| a.as_os_str().as_bytes().cmp(b.as_os_str().as_bytes()));
-    out
+    Ok(out)
 }
 
 fn hex(digest: impl AsRef<[u8]>) -> String {
@@ -77,7 +79,7 @@ fn add_to_checksum(h: &mut Sha256, name: &str, data: &[u8]) {
 
 /// Checksum, tar.gz and file count of the directory. The archive is deterministic (no times, sorted).
 pub fn snapshot(root: &Path) -> Result<Snapshot, SnapshotError> {
-    let names = files_of(root);
+    let names = files_of(root).map_err(|e| SnapshotError::Read(os_error_name(&e)))?;
     let mut h = Sha256::new();
     let mut tar = Vec::new();
     for rel in &names {
