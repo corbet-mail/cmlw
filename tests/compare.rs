@@ -188,7 +188,7 @@ fn changes_and_nothing_to_do() {
         "missing directory",
         || {
             let mut c = case(Fake::new());
-            c.env = vec![("DATA_DIR", "/nonexistent/x".into())];
+            c.env = vec![("DATA_DIR", c.tmp.missing("x"))];
             c
         },
         0,
@@ -505,7 +505,7 @@ fn token_and_names() {
         "no token",
         || {
             let mut c = filled(Fake::new());
-            c.env = vec![("TOKEN_FILE", "/nonexistent/token".into())];
+            c.env = vec![("TOKEN_FILE", c.tmp.missing("token"))];
             c
         },
         0,
@@ -554,7 +554,7 @@ fn settings_that_end_the_program() {
         || {
             let mut c = filled(Fake::new());
             c.url = Some("https://127.0.0.1:1".into());
-            c.env = vec![("CA_FILE", "/nonexistent/ca".into())];
+            c.env = vec![("CA_FILE", c.tmp.missing("ca"))];
             c
         },
         1,

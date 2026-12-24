@@ -65,6 +65,10 @@ impl Tmp {
     pub fn data(&self) -> PathBuf {
         self.0.join("data")
     }
+    /// A path below this folder that does not exist. (A fixed name such as /nonexistent does exist on some machines, locked.)
+    pub fn missing(&self, name: &str) -> String {
+        self.0.join("missing").join(name).display().to_string()
+    }
     pub fn put(&self, name: impl AsRef<Path>, content: &[u8]) {
         let p = self.data().join(name);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
