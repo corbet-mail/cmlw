@@ -8,4 +8,4 @@ platforms = ["linux-x86_64"]
 build = ["ccid", "check", "--repo", ".", "--check", "pack"]
 
 [program.artifacts]
-linux-x86_64 = ["cmlw-mail-names-{version}.mjs"]
+linux-x86_64 = ["cmlw-mail-names-{version}.mjs", "cmlw-settings-sync-v{version}-x86_64-unknown-linux-musl"]

@@ -17,9 +17,14 @@ mode = "eval"
 [jobs.verify]
 scheduler = "forgejo"
 runs_on = "linux"
-checks = ["native", "eval", "worker"]
+checks = ["native", "eval", "worker", "rust"]
 workflow = "ci"
 command = ["ccid:run-declared-checks"]
+
+# The settings sync (src/): formatting, clippy and the tests, among them the comparison with the Python program.
+[checks.rust]
+kind = "cargo"
+actions = ["fmt", "clippy", "test"]
 
 # The front Worker of the nested mail client names (worker/).
 [checks.worker]
@@ -27,7 +32,7 @@ kind = "commands"
 commands = [["node", "--test", "worker/mail-names.test.mjs"]]
 
 [runtime]
-tools = ["nodejs"]
+tools = ["nodejs", "python3"]
 
 [checks.pack]
 kind = "commands"
