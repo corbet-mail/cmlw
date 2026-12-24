@@ -1,6 +1,0 @@
-{
-  "name": "cmlw",
-  "version": "0.1.0",
-  "private": true,
-  "description": "The mail web family: webmail settings sync and the front Worker of the nested mail client names"
-}

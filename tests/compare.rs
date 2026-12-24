@@ -866,6 +866,27 @@ fn a_failed_write_is_tried_again_without_an_event() {
     });
 }
 
+/// The write arrived but its answer did not, and the directory is back at its earlier state before the retry. The
+/// Python program takes the earlier copy for durable then and leaves the other one in the Secret.
+#[test]
+fn a_write_without_an_answer_may_have_arrived() {
+    let c = filled(Fake::with(|_, n| {
+        if n == 2 {
+            Reply::StoreAndClose
+        } else {
+            Reply::Store
+        }
+    }));
+    let mut p = Running::start(Impl::Rust, &c.tmp, &c.fake.url, &quick());
+    p.expect("wrote");
+    c.tmp.put("a.json", b"changed");
+    p.expect("write failed");
+    c.tmp.put("a.json", b"{\"a\":1}");
+    p.expect("wrote");
+    let patches = c.fake.patches();
+    assert_eq!(patches.first(), patches.last());
+}
+
 #[test]
 fn a_file_that_cannot_be_read_is_tried_again() {
     both_running(|which| {

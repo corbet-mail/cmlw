@@ -61,6 +61,8 @@ impl Syncer<'_> {
                 "bulwark-settings-sync: write failed ({}); will retry",
                 e.0
             ));
+            // the write may have arrived although its answer did not: what is durable is unknown now
+            self.last = None;
             return false;
         }
         log(&format!(

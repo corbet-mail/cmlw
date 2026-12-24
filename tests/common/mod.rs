@@ -101,6 +101,8 @@ pub enum Reply {
     Hang,
     /// What a Secret store would answer.
     Store,
+    /// Stored, but the answer is lost.
+    StoreAndClose,
 }
 
 type Script = dyn Fn(&Req, usize) -> Reply + Send + Sync;
@@ -275,6 +277,7 @@ fn serve(
             let _ = w.flush();
         }
         Reply::Close => {}
+        Reply::StoreAndClose => *stored.lock().unwrap() = Some(patched(&req.body)),
         Reply::Hang => {
             let _ = w.read(&mut [0; 1]);
         }

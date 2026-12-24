@@ -3,7 +3,7 @@ schema = 1
 [[program]]
 name = "cmlw"
 kind = "binary"
-version = "package.json"
+version = "Cargo.toml"
 platforms = ["linux-x86_64"]
 build = ["ccid", "check", "--repo", ".", "--check", "pack"]
 
