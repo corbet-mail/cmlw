@@ -91,7 +91,8 @@ impl Watcher {
             fd,
             paths: HashMap::new(),
         };
-        watcher.add_tree(&root)?;
+        watcher.add_dir(&root)?;
+        watcher.add_below(&root)?;
         Ok(watcher)
     }
 
@@ -104,9 +105,15 @@ impl Watcher {
         Ok(())
     }
 
-    fn add_tree(&mut self, top: &Path) -> Result<(), WatchError> {
-        self.add_dir(top)?;
-        self.add_below(top)
+    /// A subdirectory may be gone again before it is watched; that is a change like any other, not a lost watch.
+    fn add_sub(&mut self, path: &Path) -> Result<(), WatchError> {
+        match self.add_dir(path) {
+            Err(WatchError::Os {
+                errno: Errno::NOENT | Errno::NOTDIR,
+                ..
+            }) => Ok(()),
+            done => done,
+        }
     }
 
     fn add_below(&mut self, dir: &Path) -> Result<(), WatchError> {
@@ -119,7 +126,7 @@ impl Watcher {
             .map(|e| e.path())
             .collect();
         for path in &dirs {
-            self.add_dir(path)?;
+            self.add_sub(path)?;
         }
         for path in &dirs {
             self.add_below(path)?;
@@ -181,7 +188,8 @@ impl Watcher {
                 let sub = parent.join(std::ffi::OsStr::from_bytes(&name));
                 // files already inside are covered by the pass that follows the debounce
                 if std::fs::symlink_metadata(&sub).is_ok_and(|m| m.is_dir()) {
-                    self.add_tree(&sub)?;
+                    self.add_sub(&sub)?;
+                    self.add_below(&sub)?;
                 }
             }
         }
@@ -328,6 +336,16 @@ mod tests {
         )
         .unwrap();
         (fake.timeouts, passes.into_inner())
+    }
+
+    #[test]
+    fn a_subdirectory_that_is_gone_again_does_not_end_the_watch() {
+        let dir = std::env::temp_dir().join(format!("cmlw-watch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut w = Watcher::new(&dir).unwrap();
+        let gone = w.add_sub(&dir.join("gone-again"));
+        std::fs::remove_dir(&dir).unwrap();
+        gone.unwrap();
     }
 
     const STOP: Option<bool> = None;
