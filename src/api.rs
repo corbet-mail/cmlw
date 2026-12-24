@@ -118,13 +118,14 @@ impl Api {
                     .and_then(|r| self.agent.run(r).map_err(before_response)),
             }?;
             let status = response.status().as_u16();
-            // urllib follows redirects of a GET, with the same headers; it never repeats a PATCH
+            // redirects of a GET are followed on the same server only, because the token goes along; a PATCH never
             if method == Method::GET && matches!(status, 301 | 302 | 303 | 307 | 308) {
                 let next = response
                     .headers()
                     .get("location")
                     .and_then(|l| l.to_str().ok())
                     .and_then(|l| join(&url, l))
+                    .filter(|next| origin(next) == origin(&url))
                     .ok_or(ApiError("HTTPError"))?;
                 let seen = visited.get(&next).copied().unwrap_or(0);
                 if seen >= 4 || visited.len() >= 10 {
@@ -205,6 +206,13 @@ fn join(base: &str, location: &str) -> Option<String> {
     }
     let dir = &path[..path.rfind('/').map_or(0, |i| i + 1)];
     Some(format!("{scheme}://{authority}{dir}{location}"))
+}
+
+/// Scheme, host and port of an absolute URL, as written.
+fn origin(url: &str) -> Option<(String, String)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    Some((scheme.to_ascii_lowercase(), authority.to_ascii_lowercase()))
 }
 
 fn before_response(e: ureq::Error) -> ApiError {

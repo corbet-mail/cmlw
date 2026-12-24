@@ -917,10 +917,10 @@ fn fault_a_directory_that_cannot_be_listed_is_left_out() {
     }
 }
 
-/// The bearer token goes along when a GET is redirected to another server.
+/// The Python program sends the bearer token along when a GET is redirected to another server.
 #[test]
 fn fault_the_token_follows_a_redirect_to_another_server() {
-    for which in implementations() {
+    for (which, asked) in [(Impl::Python, 1), (Impl::Rust, 0)] {
         let elsewhere = Fake::new();
         let to = format!("{}/x", elsewhere.url);
         let c = filled(Fake::with(move |r, _| {
@@ -930,12 +930,22 @@ fn fault_the_token_follows_a_redirect_to_another_server() {
                 Reply::Store
             }
         }));
-        once(which, &c.tmp, &c.fake.url, &[]);
+        let run = once(which, &c.tmp, &c.fake.url, &[]);
         assert_eq!(
-            elsewhere.requests()[0].authorization,
-            "Bearer tkn",
-            "{which:?}"
+            elsewhere.requests().len(),
+            asked,
+            "{which:?}: {}",
+            run.stdout
         );
+        if which == Impl::Python {
+            assert_eq!(elsewhere.requests()[0].authorization, "Bearer tkn");
+        } else {
+            assert!(
+                run.stdout.contains(&unreadable("HTTPError")),
+                "{}",
+                run.stdout
+            );
+        }
     }
 }
 
