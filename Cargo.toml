@@ -14,7 +14,7 @@ name = "cmlw-settings-sync"
 path = "src/main.rs"
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 flate2 = "1"
 rustix = { version = "1", features = ["event", "fs"] }
 # ring, not aws-lc: the static musl release links C objects built against the host headers (.ci/release-build.sh)
@@ -25,7 +25,7 @@ tar = { version = "0.4", default-features = false }
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 
 [dev-dependencies]
-base64 = "0.22"
+base64 = "0.23"
 flate2 = "1"
 rcgen = "0.14"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
