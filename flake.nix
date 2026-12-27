@@ -27,15 +27,15 @@
             nativeBuildInputs = [ pkgs.python3 ];
             meta = {
               description = "Keeps a durable copy of Bulwark settings in a Kubernetes Secret";
-              license = lib.licenses.lgpl3Plus;
+              license = lib.licenses.lgpl3Only;
               mainProgram = "cmlw-settings-sync";
             };
           }
           ''
             install -Dm755 ${src}/sync.py $out/bin/cmlw-settings-sync
             patchShebangs $out/bin
-            install -Dm644 ${./COPYING} $out/share/licenses/cmlw/COPYING
-            install -Dm644 ${./COPYING.LESSER} $out/share/licenses/cmlw/COPYING.LESSER
+            install -Dm644 ${./LICENSE} $out/share/licenses/cmlw/LICENSE
+            cp -r ${./LICENSES} $out/share/licenses/cmlw/LICENSES
           '';
     in
     {

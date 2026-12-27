@@ -60,4 +60,4 @@ Deployed through the deployer `nixmail` (package `cmlw`).
 
 ## License
 
-LGPL-3.0-or-later. See `COPYING.LESSER` (the LGPL) and `COPYING` (the GPL it builds on).
+`LGPL-3.0-only WITH LGPL-3.0-linking-exception`; see `LICENSE`.
